@@ -37,3 +37,19 @@ def population_size(deme, t):
                     size = n0 + (n1 - n0) * elapsed / length
             return max(1, round(size))
     raise ValueError(f"deme {deme.name} does not exist at time {t}")
+
+
+def oldest_event_time(graph, extra_times=()):
+    """The oldest finite time mentioned in the graph (or in extra_times)."""
+    times = [0.0]
+    for deme in graph.demes:
+        times.append(deme.start_time)
+        times.append(deme.end_time)
+        for epoch in deme.epochs:
+            times.append(epoch.end_time)
+    for m in graph.migrations:
+        times += [m.start_time, m.end_time]
+    for pulse in graph.pulses:
+        times.append(pulse.time)
+    times += list(extra_times)
+    return max(t for t in times if not math.isinf(t))
