@@ -108,8 +108,12 @@ def simulate_once(graph, allele_list, rng, burn_in=100):
             # 2. Pulses that happen between t and new_t
             for pulse in graph.pulses:
                 if pulse.dest == deme.name and new_t < pulse.time <= t:
+                    missing = [src for src in pulse.sources if src not in freqs]
+                    if missing:
+                        raise ValueError(f"pulse into {deme.name} at time {pulse.time}: "
+                                            f"source(s) {missing} do not exist in the "
+                                            f"previous generation")
                     p = mix(p, [(prop, freqs[src]) for src, prop in zip(pulse.sources, pulse.proportions)])
-
             # 3. Continuous migration (rate m = fraction of parents that are migrants)
             incoming = [(m.rate, freqs[m.source]) for m in graph.migrations
                         if m.dest == deme.name and m.start_time > new_t >= m.end_time
