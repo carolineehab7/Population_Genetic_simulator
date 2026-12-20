@@ -46,6 +46,8 @@ def load_alleles(path):
         data = yaml.safe_load(f)
     if not isinstance(data, dict) or not isinstance(data.get("alleles"), list):
         raise ValueError(f"{path}: expected a top-level list called 'alleles'")
+    if not data["alleles"]:
+        raise ValueError(f"{path}: the 'alleles' list is empty; add at least one allele")
 
     alleles = []
     for entry in data["alleles"]:
@@ -105,7 +107,7 @@ def validate_alleles(allele_list):
 
 
 # ---------------------------------------------------------------------------
-# p is a numpy array of allele frequencies, p[0] = wild type.
+# The equations. p is a numpy array of allele frequencies, p[0] = wild type.
 # ---------------------------------------------------------------------------
 
 def introduce(p, i, f):
