@@ -1,0 +1,27 @@
+description: Split with continuous migration and a pulse
+time_units: generations
+demes:
+  - name: ancestral
+    epochs:
+      - start_size: 1000
+        end_time: 300
+  - name: A
+    ancestors: [ancestral]
+    epochs:
+      - start_size: 500
+  - name: B
+    ancestors: [ancestral]
+    epochs:
+      - start_size: 200
+        end_size: 800
+        size_function: exponential
+migrations:
+  - demes: [A, B]
+    rate: 0.001
+    start_time: 300
+    end_time: 100
+pulses:
+  - sources: [A]
+    dest: B
+    time: 50
+    proportions: [0.2]

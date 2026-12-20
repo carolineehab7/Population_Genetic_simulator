@@ -1,0 +1,21 @@
+description: Out-of-Africa style split, times in years
+time_units: years
+generation_time: 25
+demes:
+  - name: ancestral
+    epochs:
+      - start_size: 1000
+        end_time: 5000
+  - name: africa
+    ancestors: [ancestral]
+    epochs:
+      - start_size: 1000
+  - name: eurasia
+    ancestors: [ancestral]
+    epochs:
+      - start_size: 100
+        end_size: 1000
+        size_function: exponential
+migrations:
+  - demes: [africa, eurasia]
+    rate: 0.0005

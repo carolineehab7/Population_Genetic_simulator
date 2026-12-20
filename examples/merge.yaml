@@ -1,0 +1,17 @@
+description: Two populations merge
+time_units: generations
+demes:
+  - name: X
+    epochs:
+      - start_size: 300
+        end_time: 100
+  - name: Y
+    epochs:
+      - start_size: 300
+        end_time: 100
+  - name: merged
+    ancestors: [X, Y]
+    proportions: [0.5, 0.5]
+    start_time: 100
+    epochs:
+      - start_size: 600

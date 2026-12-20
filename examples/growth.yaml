@@ -1,0 +1,10 @@
+description: Bottleneck followed by exponential growth
+time_units: generations
+demes:
+  - name: pop
+    epochs:
+      - start_size: 1000
+        end_time: 200
+      - start_size: 50
+        end_size: 2000
+        size_function: exponential

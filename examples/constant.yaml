@@ -1,0 +1,6 @@
+description: Single population, constant size
+time_units: generations
+demes:
+  - name: pop
+    epochs:
+      - start_size: 500
