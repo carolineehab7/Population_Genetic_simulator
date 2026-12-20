@@ -1,0 +1,17 @@
+# Alleles for examples/split_migration.yaml
+# Times are in generations ago. selection: s > 0 beneficial, 0 neutral, < 0 deleterious.
+alleles:
+  - name: neutral
+    frequency: 0.3          # present from the start in every population
+  - name: beneficial
+    start_time: 250         # appears 250 generations ago ...
+    population: A           # ... in population A
+    frequency: 0.05
+    selection: 0.02         # lactase persistence range (see README)
+  - name: deleterious
+    start_time: 250
+    population: B
+    frequency: 0.2
+    selection: -0.01
+    mutation_from_wild_type: 1.0e-4   # wild type -> deleterious
+    mutation_to_wild_type: 1.0e-5     # deleterious -> wild type
