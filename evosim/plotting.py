@@ -18,10 +18,6 @@ def plot_wright_fisher(freqs, out=None, title="Wright-Fisher simulation"):
 
 
 def plot_demes(result, out=None, title="Allele frequencies"):
-    """One panel per allele (the wild type is skipped), one colour per population.
-
-    result comes from simulator.simulate().
-    """
     names = result["alleles"][1:]
     populations = list(result["runs"][0].keys())
     colours = plt.rcParams["axes.prop_cycle"].by_key()["color"]
