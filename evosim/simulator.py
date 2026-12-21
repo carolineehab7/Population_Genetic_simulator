@@ -11,6 +11,8 @@ Each generation, for every population, we do these steps in order:
   7. Wright-Fisher sampling of 2N gene copies
 """
 
+from numbers import Integral
+
 import demes
 import numpy as np
 
@@ -111,9 +113,10 @@ def simulate_once(graph, allele_list, rng, burn_in=100):
                     missing = [src for src in pulse.sources if src not in freqs]
                     if missing:
                         raise ValueError(f"pulse into {deme.name} at time {pulse.time}: "
-                                            f"source(s) {missing} do not exist in the "
-                                            f"previous generation")
+                                         f"source(s) {missing} do not exist in the "
+                                         f"previous generation")
                     p = mix(p, [(prop, freqs[src]) for src, prop in zip(pulse.sources, pulse.proportions)])
+
             # 3. Continuous migration (rate m = fraction of parents that are migrants)
             incoming = [(m.rate, freqs[m.source]) for m in graph.migrations
                         if m.dest == deme.name and m.start_time > new_t >= m.end_time
@@ -170,6 +173,11 @@ def simulate(demes_file, allele_list=None, replicates=1, seed=None, burn_in=100)
                    {population name: {"generation": array, "freq": array}}
                    where freq[g, i] is the frequency of allele i in generation g.
     """
+    if isinstance(replicates, bool) or not isinstance(replicates, Integral) or replicates < 1:
+        raise ValueError("replicates must be a positive integer")
+    if isinstance(burn_in, bool) or not isinstance(burn_in, Integral) or burn_in < 0:
+        raise ValueError("burn_in must be a non-negative integer")
+
     if isinstance(demes_file, demes.Graph):
         graph = demes_file.in_generations()
     else:
