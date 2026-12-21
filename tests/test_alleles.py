@@ -28,7 +28,7 @@ def test_mutation_equations():
     assert np.isclose(new.sum(), 1)
 
 def test_selection_order():
-    p = np.array([0.25, 0.25, 0.25, 0.25])  # wild type, beneficial, neutral, deleterious
+    p = np.array([0.25, 0.25, 0.25, 0.25]) 
     new = select(p, np.array([0.0, 0.1, 0.0, -0.1]))
     assert new[1] > new[2] > new[3]
     assert np.isclose(new.sum(), 1)
