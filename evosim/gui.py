@@ -1,8 +1,3 @@
-"""A window (graphical user interface) for evosim.
-
-Run it with:   python -m evosim.gui
-"""
-
 import os
 import time
 import tkinter as tk
@@ -251,3 +246,92 @@ class EvosimApp:
         if path:
             self.figure.savefig(path, dpi=150)
             self.status.set(f"Plot saved to {path}")
+
+    # ---- the Run buttons ----
+    def on_run_wf(self):
+        f = self.wf_fields
+        start = time.time()
+        try:
+            freqs, _ = run_wright_fisher(int(f["N"].get()), round(f["p0"].get(), 2),
+                                         int(f["generations"].get()), int(f["replicates"].get()),
+                                         self.read_seed(f["seed"]))
+        except Exception as error:  # show any problem (bad number, wrong file...) in a pop-up
+            messagebox.showerror("evosim", str(error))
+            return
+
+        self.figure.clear()
+        ax = self.figure.add_subplot(1, 1, 1)
+        self.style_axes(ax)
+        for r, trajectory in enumerate(freqs, start=1):
+            ax.plot(trajectory, linewidth=1.6, color=LINE_COLOURS[(r - 1) % len(LINE_COLOURS)],
+                    label=f"replicate {r}")
+        ax.set_xlabel("Generation", color=MUTED)
+        ax.set_ylabel("Allele frequency", color=MUTED)
+        ax.set_title("Wright-Fisher simulation", color=TEXT, fontsize=13, fontweight="bold", loc="left")
+        if len(freqs) <= 10:
+            ax.legend(fontsize=8, frameon=False, loc="upper left", bbox_to_anchor=(1.0, 1.0))
+        self.figure.tight_layout()
+        self.canvas.draw()
+
+        rows = []
+        for r, trajectory in enumerate(freqs, start=1):
+            result = outcome(trajectory[-1])
+            when = fixation_generation(trajectory)
+            rows.append(((r, f"{trajectory[-1]:.3f}", result, "-" if when is None else when), result))
+        self.show_table(["Replicate", "Final frequency", "Outcome", "Fixed/lost at generation"], rows)
+        self.status.set(f"Done: {len(freqs)} replicates, {freqs.shape[1] - 1} generations "
+                        f"in {time.time() - start:.2f} s")
+
+    def on_run_demes(self):
+        f = self.demes_fields
+        start = time.time()
+        try:
+            result, _ = run_demes(f["demes_file"].get().strip(), f["alleles_file"].get().strip(),
+                                  int(f["replicates"].get()), int(f["burn_in"].get()),
+                                  self.read_seed(f["seed"]))
+        except Exception as error:
+            messagebox.showerror("evosim", str(error))
+            return
+
+        names = result["alleles"][1:]  # skip the wild type
+        populations = list(result["runs"][0].keys())
+        self.figure.clear()
+        axes = self.figure.subplots(len(names), 1, squeeze=False, sharex=True)
+        for i, name in enumerate(names, start=1):
+            ax = axes[i - 1][0]
+            self.style_axes(ax)
+            for k, pop in enumerate(populations):
+                for r, run in enumerate(result["runs"]):
+                    h = run[pop]
+                    if len(h["generation"]) == 0:
+                        continue
+                    ax.plot(h["generation"], h["freq"][:, i], color=LINE_COLOURS[k % len(LINE_COLOURS)],
+                            linewidth=1.3, alpha=0.8, label=pop if r == 0 else None)
+            ax.set_ylabel(name, color=MUTED)
+        axes[0][0].legend(fontsize=8, frameon=False, loc="upper left", bbox_to_anchor=(1.0, 1.0))
+        axes[-1][0].set_xlabel("Generation (since start of simulation)", color=MUTED)
+        axes[0][0].set_title("Allele frequencies", color=TEXT, fontsize=13, fontweight="bold", loc="left")
+        self.figure.tight_layout()
+        self.canvas.draw()
+
+        rows = []
+        for r, run in enumerate(result["runs"], start=1):
+            for pop, h in run.items():
+                if len(h["generation"]) == 0:
+                    continue
+                final = h["freq"][-1]
+                rows.append(((r, pop, *[f"{x:.3f}" for x in final[1:]]), "still segregating"))
+        self.show_table(["Replicate", "Population", *names], rows)
+        self.status.set(f"Done: {len(result['runs'])} replicates of {os.path.basename(f['demes_file'].get())} "
+                        f"in {time.time() - start:.2f} s")
+
+
+def main():
+    root = tk.Tk()
+    EvosimApp(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+
