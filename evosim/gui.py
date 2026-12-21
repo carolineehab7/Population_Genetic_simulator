@@ -1,11 +1,6 @@
 """A window (graphical user interface) for evosim.
 
 Run it with:   python -m evosim.gui
-
-It uses the same functions as the command line:
-  - Part 1 tab:     simulate_wright_fisher()  from wright_fisher.py
-  - Parts 2-3 tab:  simulate()  from simulator.py  and  load_alleles()  from alleles.py
-Tkinter comes with Python, so nothing extra has to be installed.
 """
 
 import os
@@ -20,7 +15,7 @@ from .alleles import load_alleles
 from .simulator import simulate
 from .wright_fisher import fixation_generation, outcome, simulate_wright_fisher
 
-# Colours used everywhere in the window and the plots
+# Colours
 HEADER = "#1E293B"       # dark blue-grey header bar
 BACKGROUND = "#F1F5F9"   # light grey page
 CARD = "#FFFFFF"         # white panels
@@ -31,11 +26,6 @@ LINE_COLOURS = ["#4F46E5", "#F97316", "#10B981", "#E11D48", "#0EA5E9",
                 "#A855F7", "#EAB308", "#64748B"]
 OUTCOME_COLOURS = {"fixed": "#059669", "lost": "#DC2626", "still segregating": "#64748B"}
 
-
-# ---------------------------------------------------------------------------
-# The two simulations. They only compute; they do not touch the window,
-# so they are easy to test.
-# ---------------------------------------------------------------------------
 
 def run_wright_fisher(N, p0, generations, replicates, seed):
     """Run Part 1. Returns the frequencies and a text summary."""
@@ -65,7 +55,10 @@ def run_demes(demes_file, alleles_file, replicates, burn_in, seed):
     return result, "\n".join(lines)
 
 
-#### Window ####
+# ---------------------------------------------------------------------------
+# The window
+# ---------------------------------------------------------------------------
+
 class EvosimApp:
     def __init__(self, root):
         self.root = root
@@ -121,6 +114,7 @@ class EvosimApp:
         for name, colour in OUTCOME_COLOURS.items():
             self.table.tag_configure(name, foreground=colour)
 
+    # ---- look and feel ----
     def setup_style(self):
         style = ttk.Style()
         style.theme_use("clam")
@@ -142,7 +136,7 @@ class EvosimApp:
         style.configure("Treeview.Heading", font=("Segoe UI", 10, "bold"), background="#E2E8F0")
         style.configure("Horizontal.TScale", background=CARD)
 
-    # helpers
+    # ---- helpers to build the form ----
     def add_field(self, frame, row, label, default, low=0, high=10**9, step=1):
         """A label and a number box with up/down arrows. Returns its variable."""
         ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=4, padx=(0, 10))
@@ -150,8 +144,9 @@ class EvosimApp:
         ttk.Spinbox(frame, textvariable=var, from_=low, to=high, increment=step,
                     width=10).grid(row=row, column=1, sticky="w", pady=4)
         return var
-    #slider
+
     def add_slider(self, frame, row, label, default):
+        """A label, a slider from 0 to 1 and the value shown next to it."""
         ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=4, padx=(0, 10))
         var = tk.DoubleVar(value=default)
         box = ttk.Frame(frame, style="Card.TFrame")
@@ -162,8 +157,8 @@ class EvosimApp:
         shown.pack(side="left", padx=(6, 0))
         return var
 
-    # file field
     def add_file_field(self, frame, row, label, default):
+        """A label, a text box for a file path, and a Browse button."""
         ttk.Label(frame, text=label).grid(row=row, column=0, columnspan=2, sticky="w", pady=(8, 2))
         var = tk.StringVar(value=default)
         ttk.Entry(frame, textvariable=var, width=36).grid(row=row + 1, column=0, columnspan=2, sticky="we")
@@ -175,3 +170,84 @@ class EvosimApp:
 
         ttk.Button(frame, text="Browse...", command=browse).grid(row=row + 2, column=0, sticky="w", pady=(4, 0))
         return var
+
+    def make_wf_tab(self, tabs):
+        frame = ttk.Frame(tabs, style="Card.TFrame", padding=12)
+        tabs.add(frame, text="Part 1: Wright-Fisher")
+        ttk.Label(frame, text="One population of fixed size; only genetic drift acts.",
+                  style="Hint.TLabel", wraplength=280).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        fields = {
+            "N": self.add_field(frame, 1, "Population size N", 100, low=1, step=10),
+            "p0": self.add_slider(frame, 2, "Initial frequency p0", 0.5),
+            "generations": self.add_field(frame, 3, "Generations", 200, low=1, step=50),
+            "replicates": self.add_field(frame, 4, "Replicates", 5, low=1),
+            "seed": self.add_field(frame, 5, "Seed (empty = random)", 1, low=0),
+        }
+        ttk.Button(frame, text="▶  Run simulation", style="Accent.TButton",
+                   command=self.on_run_wf).grid(row=6, column=0, columnspan=2, pady=(16, 6), sticky="we")
+        ttk.Button(frame, text="Save plot...", command=self.save_plot).grid(row=7, column=0, columnspan=2, sticky="we")
+        return fields
+
+    def make_demes_tab(self, tabs):
+        frame = ttk.Frame(tabs, style="Card.TFrame", padding=12)
+        tabs.add(frame, text="Parts 2-3: Demes")
+        ttk.Label(frame, text="Populations from a demes file; alleles with mutation and selection.",
+                  style="Hint.TLabel", wraplength=280).grid(row=0, column=0, columnspan=2, sticky="w")
+        demes_default = os.path.join("examples", "split_migration.yaml")
+        alleles_default = os.path.join("examples", "alleles.yaml")
+        fields = {
+            "demes_file": self.add_file_field(frame, 1, "Demes file",
+                                              demes_default if os.path.exists(demes_default) else ""),
+            "alleles_file": self.add_file_field(frame, 4, "Alleles file (empty = one neutral allele A)",
+                                                alleles_default if os.path.exists(alleles_default) else ""),
+            "replicates": self.add_field(frame, 7, "Replicates", 3, low=1),
+            "burn_in": self.add_field(frame, 8, "Burn-in generations", 100, low=0, step=50),
+            "seed": self.add_field(frame, 9, "Seed (empty = random)", 1, low=0),
+        }
+        ttk.Button(frame, text="▶  Run simulation", style="Accent.TButton",
+                   command=self.on_run_demes).grid(row=10, column=0, columnspan=2, pady=(16, 6), sticky="we")
+        ttk.Button(frame, text="Save plot...", command=self.save_plot).grid(row=11, column=0, columnspan=2, sticky="we")
+        return fields
+
+    # ---- small helpers ----
+    @staticmethod
+    def read_seed(var):
+        text = var.get().strip()
+        return int(text) if text else None
+
+    @staticmethod
+    def style_axes(ax):
+        """Soft, modern look for one plot."""
+        ax.set_facecolor(CARD)
+        ax.grid(True, color="#E2E8F0", linewidth=0.8)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color("#CBD5E1")
+        ax.tick_params(colors=MUTED, labelsize=9)
+        ax.set_ylim(-0.02, 1.02)
+
+    def show_welcome(self):
+        self.figure.clear()
+        ax = self.figure.add_subplot(1, 1, 1)
+        ax.axis("off")
+        ax.text(0.5, 0.55, "Press  ▶ Run simulation  to start", ha="center", fontsize=15, color=MUTED)
+        ax.text(0.5, 0.45, "The allele frequencies will appear here.", ha="center", fontsize=11, color="#94A3B8")
+        self.canvas.draw()
+
+    def show_table(self, columns, rows):
+        """Fill the results table. rows is a list of (values, tag)."""
+        self.table.delete(*self.table.get_children())
+        self.table["columns"] = columns
+        for col in columns:
+            self.table.heading(col, text=col)
+            self.table.column(col, width=120, anchor="center")
+        for values, tag in rows:
+            self.table.insert("", "end", values=values, tags=(tag,))
+
+    def save_plot(self):
+        path = filedialog.asksaveasfilename(defaultextension=".png",
+                                            filetypes=[("PNG image", "*.png"), ("PDF", "*.pdf")])
+        if path:
+            self.figure.savefig(path, dpi=150)
+            self.status.set(f"Plot saved to {path}")
