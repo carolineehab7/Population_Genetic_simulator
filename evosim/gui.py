@@ -54,6 +54,83 @@ def run_demes(demes_file, alleles_file, replicates, burn_in, seed):
 
 
 ##### GUI #####
+# rounded rectangle shape (used by the buttons)
+def rounded_rect(canvas, x1, y1, x2, y2, r, **options):
+    r = max(1, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+    points = [x1 + r, y1, x1 + r, y1, x2 - r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y1 + r,
+              x2, y2 - r, x2, y2 - r, x2, y2, x2 - r, y2, x2 - r, y2, x1 + r, y2, x1 + r, y2,
+              x1, y2, x1, y2 - r, x1, y2 - r, x1, y1 + r, x1, y1 + r, x1, y1]
+    return canvas.create_polygon(points, smooth=True, **options)
+
+
+# button with rounded corners, drawn on a small canvas
+class RoundedButton(tk.Canvas):
+    def __init__(self, parent, text, command, fill, text_colour, hover, height, font,
+                 outline="", radius=10, width=0, bg=CARD):
+        super().__init__(parent, height=height, width=width or 1, bg=bg, highlightthickness=0,
+                         bd=0, cursor="hand2")
+        self.text, self.command, self.font, self.radius = text, command, font, radius
+        self.hovering = False
+        self.set_colours(fill, text_colour, hover, outline)
+        self.bind("<Configure>", lambda e: self.draw())
+        self.bind("<Enter>", lambda e: self.set_hover(True))
+        self.bind("<Leave>", lambda e: self.set_hover(False))
+        self.bind("<ButtonRelease-1>", lambda e: self.command())
+
+    def set_colours(self, fill, text_colour, hover, outline=""):
+        self.fill, self.text_colour, self.hover, self.outline = fill, text_colour, hover, outline
+        self.draw()
+
+    def set_hover(self, value):
+        self.hovering = value
+        self.draw()
+
+    def draw(self):
+        self.delete("all")
+        w, h = self.winfo_width(), int(self["height"])
+        if w < 4:
+            return
+        rounded_rect(self, 1, 1, w - 2, h - 2, self.radius,
+                     fill=self.hover if self.hovering else self.fill,
+                     outline=self.outline, width=1 if self.outline else 0)
+        self.create_text(w / 2, h / 2, text=self.text, fill=self.text_colour, font=self.font)
+
+
+# slider from 0 to 1 with a rounded track and a round handle
+class Slider(tk.Canvas):
+    def __init__(self, parent, variable, on_change, height, bg=CARD):
+        super().__init__(parent, height=height, width=1, bg=bg, highlightthickness=0, bd=0,
+                         cursor="hand2")
+        self.variable, self.on_change = variable, on_change
+        self.bind("<Configure>", lambda e: self.draw())
+        self.bind("<Button-1>", self.move_to)
+        self.bind("<B1-Motion>", self.move_to)
+
+    def knob(self):
+        return int(self["height"]) // 2 - 2
+
+    def move_to(self, event):
+        r = self.knob()
+        value = (event.x - r) / max(1, self.winfo_width() - 2 * r)
+        value = min(1.0, max(0.0, round(value, 2)))
+        self.variable.set(value)
+        self.on_change(value)
+        self.draw()
+
+    def draw(self):
+        self.delete("all")
+        w, h, r = self.winfo_width(), int(self["height"]), self.knob()
+        if w < 2 * r + 4:
+            return
+        x = r + 1 + self.variable.get() * (w - 2 * r - 2)
+        middle, half = h / 2, max(2, h // 9)
+        rounded_rect(self, r, middle - half, w - r, middle + half, half, fill=BORDER, outline="")
+        rounded_rect(self, r, middle - half, max(x, r + 2 * half), middle + half, half,
+                     fill=ACCENT, outline="")
+        self.create_oval(x - r + 2, middle - r + 2, x + r - 2, middle + r - 2,
+                         fill=TEXT, outline=ACCENT, width=3)
+
+
 # Window
 class EvosimApp:
     def __init__(self, root):
@@ -87,6 +164,7 @@ class EvosimApp:
                         bordercolor=BORDER, lightcolor=CARD, darkcolor=CARD, troughcolor=SOFT)
         style.configure("Card.TFrame", background=CARD)
         style.configure("Field.TLabel", foreground=MUTED, font=(MONO, 9))
+        style.configure("Value.TLabel", foreground=ACCENT, font=(FONT, 11, "bold"))  # slider value
 
         for name in ("TEntry", "TSpinbox"):
             style.configure(name, padding=px(6), fieldbackground=BACKGROUND, foreground=TEXT,
@@ -143,12 +221,13 @@ class EvosimApp:
         self.label(inner, "EVOSIM", 22, ACCENT, True).pack(anchor="w")
         self.label(inner, "POPULATION-GENETIC SIMULATOR", 8, MUTED).pack(anchor="w", pady=(0, px(12)))
 
-        switch = tk.Frame(inner, bg=SOFT, padx=px(3), pady=px(3))
-        switch.pack(fill="x", pady=(0, px(12)))
+        switch = tk.Frame(inner, bg=CARD)
+        switch.pack(fill="x", pady=(0, px(14)))
         self.pages, self.tab_buttons = [], []
         for i, text in enumerate(("Fixed size", "Demography")):
-            button = ttk.Button(switch, text=text, command=lambda i=i: self.show_page(i))
-            button.pack(side="left", fill="x", expand=True)
+            button = RoundedButton(switch, text, lambda i=i: self.show_page(i), SOFT, MUTED, BORDER,
+                                   px(38), (FONT, 10, "bold"), radius=px(12))
+            button.pack(side="left", fill="x", expand=True, padx=(0 if i == 0 else px(6), 0))
             self.tab_buttons.append(button)
 
         holder = tk.Frame(inner, bg=CARD)
@@ -164,12 +243,16 @@ class EvosimApp:
         self.demes_fields = self.make_demes_page(self.pages[1])
         self.show_page(0)
 
-        ttk.Button(inner, text="Save plot...", command=self.save_plot).pack(fill="x")
+        RoundedButton(inner, "Save plot...", self.save_plot, CARD, TEXT, SOFT, px(38),
+                      (FONT, 10, "bold"), outline=BORDER, radius=px(12)).pack(fill="x")
 
     def show_page(self, index):
         self.pages[index].tkraise()
         for i, button in enumerate(self.tab_buttons):
-            button.configure(style="Active.Tab.TButton" if i == index else "Tab.TButton")
+            if i == index:
+                button.set_colours(ACCENT, BACKGROUND, HOVER)
+            else:
+                button.set_colours(SOFT, MUTED, BORDER)
 
     def field_box(self, frame, row, column, label, span=1):
         """A small grey label with room for an input under it."""
@@ -188,11 +271,10 @@ class EvosimApp:
     def add_slider(self, frame, row, label, default):
         var = tk.DoubleVar(value=default)
         box = self.field_box(frame, row, 0, label, span=2)
-        shown = ttk.Label(box, text=f"{default:.2f}", width=5, anchor="e")
+        shown = ttk.Label(box, text=f"{default:.2f}", width=5, anchor="e", style="Value.TLabel")
         shown.pack(side="right")
-        ttk.Scale(box, from_=0, to=1, variable=var,
-                  command=lambda v: shown.configure(text=f"{float(v):.2f}")).pack(side="left", fill="x",
-                                                                                 expand=True)
+        Slider(box, var, lambda v: shown.configure(text=f"{v:.2f}"), height=self.px(26)).pack(
+            side="left", fill="x", expand=True, padx=(0, self.px(8)))
         return var
 
     def add_file_field(self, frame, row, label, default):
@@ -204,13 +286,15 @@ class EvosimApp:
             if path:
                 var.set(path)
 
-        ttk.Button(box, text="Browse", command=browse).pack(side="right", padx=(self.px(6), 0))
+        RoundedButton(box, "Browse", browse, SOFT, ACCENT, BORDER, self.px(32), (FONT, 9, "bold"),
+                      radius=self.px(10), width=self.px(76)).pack(side="right", padx=(self.px(6), 0))
         ttk.Entry(box, textvariable=var, width=18, font=(FONT, 10)).pack(side="left", fill="x", expand=True)
         return var
 
     def run_button(self, frame, row, command):
-        ttk.Button(frame, text="RUN SIMULATION", style="Accent.TButton", command=command).grid(
-            row=row, column=0, columnspan=2, sticky="we", padx=self.px(3), pady=(self.px(12), 0))
+        RoundedButton(frame, "▶   Run simulation", command, ACCENT, BACKGROUND, HOVER, self.px(46),
+                      (FONT, 12, "bold"), radius=self.px(14)).grid(
+            row=row, column=0, columnspan=2, sticky="we", padx=self.px(3), pady=(self.px(14), 0))
 
     def make_wf_page(self, frame):
         fields = {
