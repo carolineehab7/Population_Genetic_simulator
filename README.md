@@ -218,3 +218,125 @@ result = simulate("examples/split_migration.yaml", alleles, replicates=3, seed=1
 run = result["runs"][0]                 # first replicate
 print(run["A"]["freq"][-1])             # final frequencies in A (wild type first)
 ```
+
+## 8. Equations
+
+**Notation:** a population has $N$ diploid individuals, so $2N$ gene copies.
+$p_i$ is the frequency of allele $i$ (allele $0$ is the wild type).
+
+Every generation, each population goes through these 7 steps, in this order:
+
+**1. Parents.** A new population takes its gene pool from its ancestors, with ancestry proportions $w_a$
+(one ancestor means a split, several mean a merge):
+
+$$p_i = \sum_a w_a \, p_i^{(a)}$$
+
+**2–3. Pulse and continuous migration.** If a fraction $m_k$ of the parents come from population $k$:
+
+$$p_i' = \Big(1 - \sum_k m_k\Big)\, p_i + \sum_k m_k \, p_i^{(k)}$$
+
+**4. New allele.** When allele $j$ appears with frequency $f$, all other alleles shrink to make room:
+
+$$p_i' = p_i\,(1 - f) \quad (i \neq j), \qquad p_j' = p_j\,(1 - f) + f$$
+
+**5. Mutation.** With $u_i$ the rate from the wild type to allele $i$, and $v_i$ the rate back:
+
+$$p_i' = p_i\,(1 - v_i) + p_0\,u_i \qquad\qquad p_0' = p_0\Big(1 - \sum_i u_i\Big) + \sum_i p_i\,v_i$$
+
+**6. Selection.** Allele $i$ has fitness $w_i = 1 + s_i$ (the wild type has $s_0 = 0$):
+
+$$p_i' = \frac{p_i\,w_i}{\sum_j p_j\,w_j}$$
+
+**7. Genetic drift (Wright–Fisher sampling).** The next generation's $2N$ gene copies are drawn at random:
+
+$$(k_0, k_1, \dots) \sim \text{Multinomial}(2N;\ p_0, p_1, \dots), \qquad p_i' = \frac{k_i}{2N}$$
+
+With only two alleles (Part 1), this is $k \sim \text{Binomial}(2N, p)$.
+
+**Population size.** In an epoch that starts at time $t_0$ with size $N_0$ and ends at time $t_1$ with size $N_1$
+(times in generations ago):
+
+| Size change | Formula |
+|-------------|---------|
+| constant | $N(t) = N_0$ |
+| exponential | $N(t) = N_0 \, e^{\,r (t_0 - t)}$, with $r = \ln(N_1 / N_0) / (t_0 - t_1)$ |
+| linear | $N(t) = N_0 + (N_1 - N_0)\,(t_0 - t) / (t_0 - t_1)$ |
+
+Sizes are rounded to whole numbers.
+
+**Useful results.** Under drift alone, the expected frequency does not change, $E[p'] = p$, and its
+variance is $p(1-p)/2N$. An allele is eventually fixed with probability $p_0$ (Hartl & Clark 2007).
+
+---
+
+## 9. Choice of selection coefficients
+
+- **Beneficial allele, $s = +0.02$.** Strong positive selection in humans, such as lactase persistence
+  in Europeans, has been estimated at roughly $+0.01$ to $+0.15$ (Bersaglieri et al. 2004; Gerbault et al. 2011).
+- **Deleterious allele, $s = -0.01$.** Most new mutations in genes are harmful, ranging from weakly
+  deleterious (around $-0.001$) to strongly deleterious (below $-0.01$) (Eyre-Walker & Keightley 2007).
+- **Neutral allele, $s = 0$.** As in the neutral theory (Kimura 1983).
+
+The mutation rates in the example ($10^{-4}$ and $10^{-5}$) are much higher than the human rate of
+about $1.2 \times 10^{-8}$ per base per generation (Kong et al. 2012). We use larger values so the
+effect of mutation is visible in a short simulation.
+
+Selection only matters compared with drift: when $|s|$ is much smaller than $1/2N$, an allele
+behaves almost like a neutral one.
+
+---
+
+## 10. Reproducibility and tests
+
+All randomness comes from one random generator, `numpy.random.default_rng(seed)`, so the same seed
+and inputs always give the same output.
+
+To run the tests (after `pip install -e ".[test]"`):
+
+```bash
+pytest
+```
+
+All **55 tests** should pass:
+
+| Test file | What it checks |
+|-----------|----------------|
+| `test_wright_fisher.py` | Part 1: output shape, reproducibility, fixation and loss, drift keeps the mean frequency |
+| `test_demography.py` | Part 2: population sizes, splits, merges, pulses, migration, years to generations, clear errors |
+| `test_alleles.py` | Part 3: the equations, beneficial > neutral > deleterious, mutation, reading the alleles file |
+| `test_simulation_and_cli.py` | alleles appear at the right time and place, the terminal commands |
+| `test_input_and_event_regressions.py` | invalid replicates and burn-in values, exact timing of a new allele |
+| `test_gui.py` | the functions behind the window's Run buttons (skipped if Tkinter is missing) |
+
+---
+
+## 11. Project structure
+
+```
+Population_Genetic_simulator/
+├── evosim/
+│   ├── wright_fisher.py   Part 1: fixed-size Wright-Fisher model
+│   ├── demography.py      reads demes files: which populations exist, and their sizes
+│   ├── simulator.py       Parts 2-3: the generation-by-generation loop
+│   ├── alleles.py         alleles file and the equations (introduce, mutate, select, sample)
+│   ├── plotting.py        plots
+│   ├── cli.py             the evosim terminal command
+│   ├── gui.py             the graphical window
+│   ├── __main__.py        makes "python -m evosim" work
+│   └── __init__.py        the package's public functions
+├── examples/              example demes files and alleles file
+├── tests/                 automatic tests (pytest)
+└── pyproject.toml         packaging (pip install)
+```
+
+---
+
+## 12. References
+
+1. Bersaglieri, T. et al. (2004). Genetic signatures of strong recent positive selection at the lactase gene. *American Journal of Human Genetics*, 74, 1111–1120.
+2. Eyre-Walker, A. & Keightley, P. D. (2007). The distribution of fitness effects of new mutations. *Nature Reviews Genetics*, 8, 610–618.
+3. Gerbault, P. et al. (2011). Evolution of lactase persistence: an example of human niche construction. *Philosophical Transactions of the Royal Society B*, 366, 863–877.
+4. Gower, G. et al. (2022). Demes: a standard format for demographic models. *Genetics*, 222(3), iyac131.
+5. Hartl, D. L. & Clark, A. G. (2007). *Principles of Population Genetics* (4th ed.). Sinauer.
+6. Kimura, M. (1983). *The Neutral Theory of Molecular Evolution*. Cambridge University Press.
+7. Kong, A. et al. (2012). Rate of de novo mutations and the importance of father's age to disease risk. *Nature*, 488, 471–475.
