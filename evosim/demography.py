@@ -5,25 +5,18 @@ import demes
 
 
 def load_graph(path):
-    """Load a demes YAML file and convert all times to generations."""
-    graph = demes.load(os.fspath(path))  # accepts str and pathlib.Path
+    # Loads a YAML graph and turns times into generations.
+    graph = demes.load(os.fspath(path)) 
     return graph.in_generations()
 
 
 def is_alive(deme, t):
-    """True if the deme exists at time t (generations ago)."""
+    # Checks whether the deme exists at this time.
     return deme.start_time > t >= deme.end_time
 
 
 def population_size(deme, t):
-    """Number of diploid individuals in the deme at time t.
-
-    Inside an epoch that runs from time t0 (start) to t1 (end):
-      constant:     N(t) = N0
-      exponential:  N(t) = N0 * exp(r * (t0 - t)),  r = ln(N1 / N0) / (t0 - t1)
-      linear:       N(t) = N0 + (N1 - N0) * (t0 - t) / (t0 - t1)
-    N0 = start_size, N1 = end_size. The result is rounded to a whole number.
-    """
+    # Gets the diploid population size at this time.
     for epoch in deme.epochs:
         if epoch.start_time > t >= epoch.end_time:
             n0, n1 = epoch.start_size, epoch.end_size
@@ -35,14 +28,14 @@ def population_size(deme, t):
                 if epoch.size_function == "exponential":
                     r = math.log(n1 / n0) / length
                     size = n0 * math.exp(r * elapsed)
-                else:  # linear
+                else:  # Size changes linearly.
                     size = n0 + (n1 - n0) * elapsed / length
             return max(1, round(size))
     raise ValueError(f"deme {deme.name} does not exist at time {t}")
 
 
 def oldest_event_time(graph, extra_times=()):
-    """The oldest finite time mentioned in the graph (or in extra_times)."""
+    # Finds the oldest finite time in the graph or extra times.
     times = [0.0]
     for deme in graph.demes:
         times.append(deme.start_time)
