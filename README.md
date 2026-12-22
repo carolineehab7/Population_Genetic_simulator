@@ -76,7 +76,7 @@ evosim wf --N 50 --p0 0.3 --generations 300 --replicates 3 --seed 42
 |--------|---------|---------|
 | `--N` | population size (diploid individuals, so 2N gene copies) | 100 |
 | `--p0` | starting allele frequency (0 to 1) | 0.5 |
-| `--generations` | number of generations | 200 |
+| --generations | maximum number of generations (once an allele is fixed or lost, it stays that way) | 200 |
 | `--replicates` | number of independent runs | 5 |
 | `--seed` | random seed (same seed = same result) | random |
 | `--out FILE` | save the plot to a file | show it |
@@ -224,6 +224,12 @@ print(run["A"]["freq"][-1])             # final frequencies in A (wild type firs
 **Notation:** a population has $N$ diploid individuals, so $2N$ gene copies.
 $p_i$ is the frequency of allele $i$ (allele $0$ is the wild type).
 
+Steps 1–3 and the population-size formulas follow the demes specification and software (Gower et al. 2022).
+Steps 5–7 are standard population-genetics models (Hartl & Clark 2007); for more than two alleles,
+drift uses the K-allele Wright–Fisher model with multinomial sampling (Ewens 2004).
+Step 4 is a design choice of this program: a new allele takes its share proportionally from the
+alleles already present, so the frequencies always add up to 1.
+
 Every generation, each population goes through these 7 steps, in this order:
 
 **1. Parents.** A new population takes its gene pool from its ancestors, with ancestry proportions $w_a$
@@ -241,6 +247,7 @@ $$p_i' = p_i\,(1 - f) \quad (i \neq j), \qquad p_j' = p_j\,(1 - f) + f$$
 
 **5. Mutation.** With $u_i$ the rate from the wild type to allele $i$, and $v_i$ the rate back:
 Mutation involving an allele with a specified start time is disabled until that allele is introduced.
+
 $$p_i' = p_i\,(1 - v_i) + p_0\,u_i \qquad\qquad p_0' = p_0\Big(1 - \sum_i u_i\Big) + \sum_i p_i\,v_i$$
 
 **6. Selection.** Allele $i$ has fitness $w_i = 1 + s_i$ (the wild type has $s_0 = 0$):
@@ -265,7 +272,7 @@ With only two alleles (Part 1), this is $k \sim \text{Binomial}(2N, p)$.
 Sizes are rounded to whole numbers.
 
 **Useful results.** Under drift alone, the expected frequency does not change, $E[p'] = p$, and its
-variance is $p(1-p)/2N$. In a finite, isolated population under drift alone, an allele's probability of eventual fixation equals its initial frequency (Hartl & Clark 2007).
+variance is $p(1-p)/2N$. In a finite, isolated population under drift alone, an allele's probability of eventual fixation equals its initial frequency (Kimura 1962; Hartl & Clark 2007).
 
 ---
 
@@ -339,3 +346,5 @@ Population_Genetic_simulator/
 5. Hartl, D. L. & Clark, A. G. (2007). *Principles of Population Genetics* (4th ed.). Sinauer.
 6. Kimura, M. (1983). *The Neutral Theory of Molecular Evolution*. Cambridge University Press.
 7. Kong, A. et al. (2012). Rate of de novo mutations and the importance of father's age to disease risk. *Nature*, 488, 471–475.
+8. Ewens, W. J. (2004). *Mathematical Population Genetics I: Theoretical Introduction* (2nd ed.). Springer.
+9. Kimura, M. (1962). On the probability of fixation of mutant genes in a population. *Genetics*, 47(6), 713–719.
