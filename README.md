@@ -240,7 +240,7 @@ $$p_i' = \Big(1 - \sum_k m_k\Big)\, p_i + \sum_k m_k \, p_i^{(k)}$$
 $$p_i' = p_i\,(1 - f) \quad (i \neq j), \qquad p_j' = p_j\,(1 - f) + f$$
 
 **5. Mutation.** With $u_i$ the rate from the wild type to allele $i$, and $v_i$ the rate back:
-
+Mutation involving an allele with a specified start time is disabled until that allele is introduced.
 $$p_i' = p_i\,(1 - v_i) + p_0\,u_i \qquad\qquad p_0' = p_0\Big(1 - \sum_i u_i\Big) + \sum_i p_i\,v_i$$
 
 **6. Selection.** Allele $i$ has fitness $w_i = 1 + s_i$ (the wild type has $s_0 = 0$):
@@ -265,7 +265,7 @@ With only two alleles (Part 1), this is $k \sim \text{Binomial}(2N, p)$.
 Sizes are rounded to whole numbers.
 
 **Useful results.** Under drift alone, the expected frequency does not change, $E[p'] = p$, and its
-variance is $p(1-p)/2N$. An allele is eventually fixed with probability $p_0$ (Hartl & Clark 2007).
+variance is $p(1-p)/2N$. In a finite, isolated population under drift alone, an allele's probability of eventual fixation equals its initial frequency (Hartl & Clark 2007).
 
 ---
 
@@ -281,8 +281,7 @@ The mutation rates in the example ($10^{-4}$ and $10^{-5}$) are much higher than
 about $1.2 \times 10^{-8}$ per base per generation (Kong et al. 2012). We use larger values so the
 effect of mutation is visible in a short simulation.
 
-Selection only matters compared with drift: when $|s|$ is much smaller than $1/2N$, an allele
-behaves almost like a neutral one.
+When $|s|$ is much smaller than $1/(2N)$, genetic drift generally dominates selection and the allele behaves approximately like a neutral one.
 
 ---
 
