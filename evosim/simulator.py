@@ -1,16 +1,3 @@
-"""Parts 2 and 3: simulate allele frequencies under a demes demography,
-with several alleles, mutation, migration and selection.
-
-Each generation, for every population, we do these steps in order:
-  1. find the parents (same population, or the ancestors for a new population)
-  2. pulse migration (one-off events)
-  3. continuous migration
-  4. introduce new alleles that appear this generation
-  5. mutation (an allele takes part in mutation only from its start_time on)
-  6. selection
-  7. Wright-Fisher sampling of 2N gene copies
-"""
-
 from numbers import Integral
 
 import demes
@@ -20,11 +7,9 @@ from . import alleles as al
 from .demography import is_alive, load_graph, oldest_event_time, population_size
 
 
+# Mix gene pools (migration): p' = (1 - sum m_k) * p_dest + sum m_k * p_k
+# sources is a list of (fraction of migrants, their allele frequencies).
 def mix(p_dest, sources):
-    """Mix gene pools. sources is a list of (fraction, frequencies) pairs.
-
-    p' = (1 - sum m_k) p_dest + sum m_k p_k
-    """
     total = sum(m for m, _ in sources)
     result = (1 - total) * p_dest
     for m, p in sources:
@@ -32,8 +17,8 @@ def mix(p_dest, sources):
     return result
 
 
+# Check that each allele's population exists in the demes file (and at the right time).
 def check_alleles(graph, allele_list, start):
-    """Check the alleles against the demography. Raises ValueError if they do not fit."""
     names = [d.name for d in graph.demes]
     for a in allele_list:
         where = f"allele {a.name!r}: "
@@ -47,10 +32,10 @@ def check_alleles(graph, allele_list, start):
                                      f"the start; give it a start_time")
 
 
+# Run the simulation one time (one replicate).
 def simulate_once(graph, allele_list, rng, burn_in=100):
-    """Run the simulation one time. See simulate() for the arguments."""
     al.validate_alleles(allele_list)
-    n_alleles = len(allele_list) + 1  # +1 for the wild type
+    n_alleles = len(allele_list) + 1  # Include the wild type.
     u = np.array([0.0] + [a.mutation_from_wild_type for a in allele_list])
     v = np.array([0.0] + [a.mutation_to_wild_type for a in allele_list])
     s = np.array([0.0] + [a.selection for a in allele_list])
@@ -88,11 +73,10 @@ def simulate_once(graph, allele_list, rng, burn_in=100):
     record(start)
     t = start
     while t > 0:
-        new_t = t - 1  # we now make the generation that lives at time new_t
+        new_t = t - 1  # the next generation: one generation closer to today
         new_freqs = {}
 
-        # An allele takes part in mutation only once it exists (its start_time has
-        # been reached); alleles present from the start always take part.
+        # Mutation only acts on an allele once it exists (after its start_time).
         active = np.array([True] + [a.start_time is None or new_t < a.start_time
                                     for a in allele_list])
         u_now = np.where(active, u, 0.0)
@@ -101,13 +85,13 @@ def simulate_once(graph, allele_list, rng, burn_in=100):
             if not is_alive(deme, new_t):
                 continue
 
-            # 1. Parents
+            # 1. Parents: the population's own gene pool, or its ancestors' for a new population
             if deme.name in freqs:
                 p = freqs[deme.name]
-            else:  # a new population: split from / merge of its ancestors
+            else:
                 p = sum(prop * freqs[anc] for anc, prop in zip(deme.ancestors, deme.proportions))
 
-            # 2. Pulses that happen between t and new_t
+            # 2. Pulses (one-off migration) that happen between t and new_t
             for pulse in graph.pulses:
                 if pulse.dest == deme.name and new_t < pulse.time <= t:
                     missing = [src for src in pulse.sources if src not in freqs]
@@ -123,14 +107,14 @@ def simulate_once(graph, allele_list, rng, burn_in=100):
                         and m.source in freqs]
             p = mix(p, incoming)
 
-            # 4. New alleles
+            # 4. New alleles that appear in this generation
             for i, a in enumerate(allele_list, start=1):
                 if (a.start_time is not None and a.population == deme.name
                         and new_t < a.start_time <= t):
                     p = al.introduce(p, i, a.frequency)
                     introduced.add(i)
 
-            # 5-7. Mutation, selection, sampling
+            # 5-7. Mutation, selection, then Wright-Fisher sampling of 2N gene copies
             p = al.mutate(p, u_now, v_now)
             p = al.select(p, s)
             n = population_size(deme, new_t)
@@ -151,28 +135,8 @@ def simulate_once(graph, allele_list, rng, burn_in=100):
         history[name]["freq"] = np.array(history[name]["freq"])
     return history
 
-
+# Run the whole simulation (all replicates) for a demes file and return the results.
 def simulate(demes_file, allele_list=None, replicates=1, seed=None, burn_in=100):
-    """Simulate allele frequencies under the demography in a demes file.
-
-    Parameters
-    ----------
-    demes_file : path (str or pathlib.Path) to a demes YAML file, or an already
-        loaded demes.Graph.
-    allele_list : list of Allele objects. Default: one neutral allele "A" at
-        frequency 0.5 in every population present at the start.
-    replicates : number of independent runs.
-    seed : random seed, for reproducible results.
-    burn_in : extra generations simulated before the oldest event in the file.
-
-    Returns
-    -------
-    A dict with
-      "alleles":   names of the alleles, the wild type first
-      "runs":      one entry per replicate; each is a dict
-                   {population name: {"generation": array, "freq": array}}
-                   where freq[g, i] is the frequency of allele i in generation g.
-    """
     if isinstance(replicates, bool) or not isinstance(replicates, Integral) or replicates < 1:
         raise ValueError("replicates must be a positive integer")
     if isinstance(burn_in, bool) or not isinstance(burn_in, Integral) or burn_in < 0:
