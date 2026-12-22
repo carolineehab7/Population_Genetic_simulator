@@ -76,7 +76,7 @@ evosim wf --N 50 --p0 0.3 --generations 300 --replicates 3 --seed 42
 |--------|---------|---------|
 | `--N` | population size (diploid individuals, so 2N gene copies) | 100 |
 | `--p0` | starting allele frequency (0 to 1) | 0.5 |
-| --generations | maximum number of generations (once an allele is fixed or lost, it stays that way) | 200 |
+| `--generations` | maximum number of generations (once an allele is fixed or lost, it stays that way) | 200 |
 | `--replicates` | number of independent runs | 5 |
 | `--seed` | random seed (same seed = same result) | random |
 | `--out FILE` | save the plot to a file | show it |
