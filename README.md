@@ -201,6 +201,11 @@ python -m evosim.gui
 
 The window uses the same functions as the terminal commands, so the same settings and seed give the same results.
 
+<img width="956" height="555" alt="Screenshot 2026-12-22 210704" src="https://github.com/user-attachments/assets/d48eb98a-abe0-49a0-9dff-386b357940e3" />
+<img width="953" height="551" alt="Screenshot 2026-12-22 210717" src="https://github.com/user-attachments/assets/89056bc9-65d6-4aeb-8546-506d97617501" />
+
+
+
 ---
 
 ## 7. Using evosim from Python
